@@ -1,0 +1,25 @@
+{
+  "classification": {
+    "target": "Ride not completed (cancelled / no driver / incomplete)",
+    "roc_auc_test": 0.5077,
+    "f1_test": 0.4074,
+    "roc_auc_cv_mean": 0.4956,
+    "base_rate": 0.3799
+  },
+  "regression": {
+    "target": "Booking Value (fare)",
+    "best_model": "LinearRegression",
+    "scores": {
+      "LinearRegression": {
+        "rmse": 353.26,
+        "mae": 269.22,
+        "r2": 0.0412
+      },
+      "RandomForest": {
+        "rmse": 357.52,
+        "mae": 272.82,
+        "r2": 0.0179
+      }
+    }
+  }
+}
