@@ -7,24 +7,23 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.linear_model import LinearRegression
-from sklearn.metrics import (f1_score, mean_absolute_error, mean_squared_error,
-                             r2_score, roc_auc_score)
+from sklearn.metrics import (f1_score, mean_absolute_error, mean_squared_error, r2_score, roc_auc_score)
 from sklearn.model_selection import cross_val_score, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 
-RAW = Path("data.csv")   # change if your file name differs
+RAW = Path("data.csv")   
 CLEAN = Path("data.csv")
 MODELS = Path("models")
 MODELS.mkdir(exist_ok=True)
 SEED = 42
 
-# ------------------------------------------------------------------ 1. LOAD
+
 df = pd.read_csv(RAW, na_values=["null", "NULL", "", "NaN"])
 df.columns = df.columns.str.strip()
 print("Raw shape:", df.shape)
 
-# ----------------------------------------------------------------- 2. CLEAN
+
 df = df.drop_duplicates(subset="Booking ID")
 
 df["datetime"] = pd.to_datetime(
@@ -38,14 +37,14 @@ text_cols = ["Booking Status", "Vehicle Type", "Pickup Location", "Drop Location
 for c in text_cols:
     df[c] = df[c].astype("string").str.strip()
 
-# flags: missing means "did not happen"
+
 for c in ["Cancelled Rides by Customer", "Cancelled Rides by Driver", "Incomplete Rides"]:
     df[c] = df[c].fillna(0).astype(int)
 for c in ["Reason for cancelling by Customer", "Driver Cancellation Reason",
           "Incomplete Rides Reason", "Payment Method"]:
     df[c] = df[c].fillna("None")
 
-# ------------------------------------------------------ 3. FEATURE EXTRACTION
+
 df["date"] = df["datetime"].dt.date
 df["hour"] = df["datetime"].dt.hour
 df["day_of_week"] = df["datetime"].dt.dayofweek          # 0 = Monday
@@ -53,19 +52,19 @@ df["weekday"] = df["datetime"].dt.day_name()
 df["month"] = df["datetime"].dt.month
 df["is_weekend"] = (df["day_of_week"] >= 5).astype(int)
 df["is_peak"] = df["hour"].isin([7, 8, 9, 10, 17, 18, 19, 20, 21]).astype(int)
-# target 1: ride did not complete (cancelled / no driver / incomplete)
+
 df["not_completed"] = (df["Booking Status"] != "Completed").astype(int)
 
 df.to_csv(CLEAN, index=False)
 print("Clean shape:", df.shape, "| saved to", CLEAN)
 
-# -------------------------------------------------------------- 4. CORRELATION
+
 num_cols = ["Avg VTAT", "Avg CTAT", "Booking Value", "Ride Distance",
             "Driver Ratings", "Customer Rating", "hour", "day_of_week", "is_peak"]
 print("\nCorrelation with Booking Value:\n",
       df[num_cols].corr()["Booking Value"].sort_values(ascending=False))
 
-# ---------------------------------------------------------------- 5. OPTIONS
+
 options = {
     "vehicle_types": sorted(df["Vehicle Type"].dropna().unique().tolist()),
     "locations": sorted(set(df["Pickup Location"].dropna()) | set(df["Drop Location"].dropna())),
@@ -76,10 +75,7 @@ json.dump(options, open(MODELS / "options.json", "w"), indent=2)
 
 metrics = {}
 
-# ------------------------------------------- 6. CLASSIFICATION: will ride fail?
-# IMPORTANT: only use info known at booking time. Columns such as ratings,
-# booking value, payment method, cancel reasons, CTAT/VTAT are only filled AFTER
-# the outcome is known, so using them would be data leakage.
+
 cls_cat = ["Vehicle Type", "Pickup Location", "Drop Location"]
 cls_num = ["hour", "day_of_week", "month", "is_weekend", "is_peak"]
 
@@ -107,14 +103,14 @@ metrics["classification"] = {
 }
 joblib.dump(cls_pipe, MODELS / "cancel_model.joblib")
 
-# Feature importance (grouped back to original columns)
+
 names = cls_pipe.named_steps["prep"].get_feature_names_out()
 imp = pd.Series(cls_pipe.named_steps["model"].feature_importances_, index=names)
 imp.index = [n.split("__")[1].split("_")[0] if n.startswith("cat") else n.split("__")[1] for n in imp.index]
 imp = imp.groupby(level=0).sum().sort_values(ascending=False)
 imp.to_csv(MODELS / "cls_importance.csv", header=["importance"])
 
-# ----------------------------------------------- 7. REGRESSION: predict fare
+
 done = df[(df["Booking Status"] == "Completed")].dropna(subset=["Booking Value", "Ride Distance"]).copy()
 cap = done["Booking Value"].quantile(0.99)               # tame extreme outliers
 done["Booking Value"] = done["Booking Value"].clip(upper=cap)

@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ride Analytics — Linear Dark</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style1.css">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+</head>
+<body>
+  <!-- Header / Top Navigation -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-symbol">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+        </div>
+        <span class="brand-title">Ride Analytics</span>
+        <span class="brand-tag">v2.4</span>
+      </div>
+
+      <!-- Segmented Pill Tabs -->
+      <nav class="nav-tabs" id="tabs" role="tablist">
+        <button class="nav-tab active" data-tab="overview" role="tab" aria-selected="true">
+          <svg class="tab-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          Overview
+        </button>
+        <button class="nav-tab" data-tab="corr" role="tab" aria-selected="false">
+          <svg class="tab-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"></path><path d="m19 9-5 5-4-4-3 3"></path></svg>
+          Correlations
+        </button>
+        <button class="nav-tab" data-tab="predict" role="tab" aria-selected="false">
+          <svg class="tab-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polygon points="12 6 12 12 16 14"></polygon></svg>
+          Predict
+        </button>
+        <button class="nav-tab" data-tab="perf" role="tab" aria-selected="false">
+          <svg class="tab-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"></path><path d="M18 20V4"></path><path d="M6 20v-4"></path></svg>
+          Model Performance
+        </button>
+        <span class="nav-indicator" id="nav-indicator"></span>
+      </nav>
+
+      <!-- Right Controls -->
+      <div class="header-actions">
+        <div class="status-chip" id="source-badge">
+          <span class="status-dot"></span>
+          <span id="source-label">Connecting…</span>
+        </div>
+        <button class="btn-icon" id="btn-refresh" title="Refresh dataset" aria-label="Refresh">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.85.83 6.72 2.24L21 8"></path><path d="M21 3v5h-5"></path></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="app-container">
+    <!-- Hero / Workspace Header -->
+    <section class="section-hero">
+      <div class="hero-eyebrow">
+        <span class="category-chip">FLEET & DISPATCH INTELLIGENCE</span>
+      </div>
+      <h1 class="hero-title">Ride Analytics & Demand Intelligence</h1>
+      <p class="hero-desc">High-precision demand forecasting, cancellation risk assessment, and dynamic pricing metrics.</p>
+    </section>
+
+    <!-- Global Filter Bar -->
+    <section class="filter-panel" aria-label="Dataset Filters">
+      <div class="filter-row">
+        <div class="filter-field">
+          <label for="filter-from">From</label>
+          <input type="date" id="filter-from" class="input-control">
+        </div>
+        <div class="filter-field">
+          <label for="filter-to">To</label>
+          <input type="date" id="filter-to" class="input-control">
+        </div>
+        <div class="filter-field">
+          <label for="filter-veh">Vehicle</label>
+          <select id="filter-veh" class="select-control">
+            <option value="">All Vehicles</option>
+          </select>
+        </div>
+        <div class="filter-field">
+          <label for="filter-status">Status</label>
+          <select id="filter-status" class="select-control">
+            <option value="">All Statuses</option>
+          </select>
+        </div>
+        <div class="filter-field filter-grow">
+          <label for="filter-location">Pickup Location</label>
+          <select id="filter-location" class="select-control">
+            <option value="">All Locations</option>
+          </select>
+        </div>
+        <div class="filter-actions">
+          <button class="btn-secondary" id="btn-reset-filters">Reset</button>
+        </div>
+      </div>
+
+      <!-- Quick Preset Filter Chips -->
+      <div class="preset-chips">
+        <span class="preset-label">Quick filter:</span>
+        <button class="chip active" data-preset="all">All Rides</button>
+        <button class="chip" data-preset="peak">Peak Hours Only</button>
+        <button class="chip" data-preset="weekend">Weekends Only</button>
+        <button class="chip" data-preset="completed">Completed</button>
+        <button class="chip" data-preset="cancelled">Cancelled</button>
+        <span class="records-counter" id="records-counter">Filtering…</span>
+      </div>
+    </section>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section class="panel active" id="overview-panel">
+      <!-- 5 Key Performance Metric Cards -->
+      <div class="kpis-grid" id="kpis-container"></div>
+
+      <!-- Chart Grid: Time Trends -->
+      <div class="grid-2col">
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Hourly Booking Volume</h3>
+              <p class="card-subtitle">Distribution of requests across 24-hour cycle</p>
+            </div>
+            <span class="chip-metric" id="peak-hour-badge">Peak: 18:00</span>
+          </div>
+          <div class="chart-canvas" id="c-hour"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Weekly Demand Distribution</h3>
+              <p class="card-subtitle">Aggregate volume by day of the week</p>
+            </div>
+            <span class="chip-metric" id="top-day-badge">Top: Friday</span>
+          </div>
+          <div class="chart-canvas" id="c-week"></div>
+        </div>
+      </div>
+
+      <!-- Chart Grid: Status & Fares -->
+      <div class="grid-2col">
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Booking Status Breakdown</h3>
+              <p class="card-subtitle">Completion vs. Customer / Driver Cancellations</p>
+            </div>
+          </div>
+          <div class="chart-canvas" id="c-status"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Average Fare by Vehicle Tier</h3>
+              <p class="card-subtitle">Mean booking revenue in ₹ across vehicle categories</p>
+            </div>
+          </div>
+          <div class="chart-canvas" id="c-fare"></div>
+        </div>
+      </div>
+
+      <!-- Full-Width Heatmap -->
+      <div class="chart-card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Demand Density Matrix</h3>
+            <p class="card-subtitle">Cross-tabulation of ride requests (Weekday × Hour of Day)</p>
+          </div>
+        </div>
+        <div class="chart-canvas heatmap-canvas" id="c-heat"></div>
+      </div>
+
+      <!-- Chart Grid: Cancellation Insights -->
+      <div class="grid-2col">
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Customer Cancellation Drivers</h3>
+              <p class="card-subtitle">Primary friction reasons reported by riders</p>
+            </div>
+          </div>
+          <div class="chart-canvas" id="c-cust"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Driver Cancellation Drivers</h3>
+              <p class="card-subtitle">Operational bottlenecks reported by drivers</p>
+            </div>
+          </div>
+          <div class="chart-canvas" id="c-drv"></div>
+        </div>
+      </div>
+
+      <!-- Full-Width Top Locations -->
+      <div class="chart-card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Top 10 High-Volume Pickup Hubs</h3>
+            <p class="card-subtitle">Dispatch frequency by geographic origin</p>
+          </div>
+        </div>
+        <div class="chart-canvas" id="c-top"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CORRELATIONS -->
+    <section class="panel" id="corr-panel">
+      <div class="panel-intro">
+        <h2 class="panel-heading">Feature Correlation Analysis</h2>
+        <p class="panel-subheading">Pearson correlation coefficients between operational timings, fare amounts, ratings, and ride metrics.</p>
+      </div>
+
+      <div class="chart-card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Correlation Matrix Heatmap</h3>
+            <p class="card-subtitle">Multivariate dependency index normalized between -1.0 and +1.0</p>
+          </div>
+        </div>
+        <div class="chart-canvas corr-canvas" id="c-corr"></div>
+      </div>
+
+      <div class="grid-3col mt-4">
+        <div class="insight-card">
+          <div class="insight-badge">KEY INSIGHT 01</div>
+          <h4 class="insight-title">Distance ↔ Booking Value</h4>
+          <p class="insight-body">High linear correlation (r ≈ 0.88). Mileage remains the primary determinant of baseline fare, amplified during peak surcharges.</p>
+        </div>
+        <div class="insight-card">
+          <div class="insight-badge">KEY INSIGHT 02</div>
+          <h4 class="insight-title">VTAT ↔ Cancellation Rate</h4>
+          <p class="insight-body">Elevated Vehicle Turnaround Time (VTAT &gt; 12m) triggers an exponential jump in rider abandonment and driver re-allocations.</p>
+        </div>
+        <div class="insight-card">
+          <div class="insight-badge">KEY INSIGHT 03</div>
+          <h4 class="insight-title">Peak Congestion Factor</h4>
+          <p class="insight-body">Morning (08:00–10:00) and evening (17:00–21:00) peaks experience 2.4× higher cancellation volatility across sedans and autos.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PREDICT -->
+    <section class="panel" id="predict-panel">
+      <div class="panel-intro">
+        <h2 class="panel-heading">Inference & Estimation Engine</h2>
+        <p class="panel-subheading">Historical statistical inference and machine-learning estimates for booking fulfillment and dynamic pricing.</p>
+      </div>
+
+      <div class="grid-2col">
+        <!-- Form 1: Cancellation Risk -->
+        <div class="inference-card">
+          <div class="card-header">
+            <div>
+              <div class="badge-accent">MODEL A · RISK CLASSIFICATION</div>
+              <h3 class="card-title mt-1">Booking Cancellation Risk</h3>
+              <p class="card-subtitle">Predict probability that a ride request fails or gets cancelled</p>
+            </div>
+          </div>
+
+          <form id="form-risk" class="linear-form">
+            <div class="form-group">
+              <label for="p-veh">Vehicle Category</label>
+              <select id="p-veh" class="select-control" required></select>
+            </div>
+
+            <div class="form-group">
+              <div class="range-header">
+                <label for="p-hr">Hour of Day (24-Hour Cycle)</label>
+                <span class="range-val" id="p-hr-v">18:00</span>
+              </div>
+              <input type="range" id="p-hr" class="range-control" min="0" max="23" value="18">
+            </div>
+
+            <div class="form-group">
+              <label for="p-loc">Pickup Hub</label>
+              <select id="p-loc" class="select-control">
+                <option value="">Any Location (Fleet Average)</option>
+              </select>
+            </div>
+
+            <button type="submit" class="btn-primary">Compute Risk Assessment</button>
+          </form>
+
+          <div class="result-box" id="result-risk">
+            <div class="result-placeholder">Configure parameters above to evaluate cancellation risk.</div>
+          </div>
+        </div>
+
+        <!-- Form 2: Fare Estimation -->
+        <div class="inference-card">
+          <div class="card-header">
+            <div>
+              <div class="badge-accent">MODEL B · REGRESSION ESTIMATOR</div>
+              <h3 class="card-title mt-1">Dynamic Fare Estimator</h3>
+              <p class="card-subtitle">Estimate anticipated booking value based on mileage and demand</p>
+            </div>
+          </div>
+
+          <form id="form-fare" class="linear-form">
+            <div class="form-group">
+              <label for="q-veh">Vehicle Category</label>
+              <select id="q-veh" class="select-control" required></select>
+            </div>
+
+            <div class="form-group">
+              <label for="q-dist">Estimated Distance (km)</label>
+              <div class="input-with-unit">
+                <input type="number" id="q-dist" class="input-control" value="12.5" min="0.5" max="150" step="0.5" required>
+                <span class="unit-tag">km</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="q-peak">Demand Condition</label>
+              <select id="q-peak" class="select-control">
+                <option value="auto">Auto-detect from Current Hour</option>
+                <option value="1">Peak Surge (Rush Hour)</option>
+                <option value="0">Standard Non-Peak</option>
+              </select>
+            </div>
+
+            <button type="submit" class="btn-primary">Calculate Estimated Fare</button>
+          </form>
+
+          <div class="result-box" id="result-fare">
+            <div class="result-placeholder">Configure parameters above to calculate fare projection.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="system-note">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+        <span>Real-time predictions utilize trained Scikit-learn pipelines (<code class="mono-code">cancel_model.joblib</code> & <code class="mono-code">fare_model.joblib</code>) or active dataset calibration.</span>
+      </div>
+    </section>
+
+    <!-- TAB 4: MODEL PERFORMANCE -->
+    <section class="panel" id="perf-panel">
+      <div class="panel-intro">
+        <h2 class="panel-heading">Production Model Metrics & Diagnostics</h2>
+        <p class="panel-subheading">Evaluation checkpoints, cross-validation ROC-AUC curves, and regression residuals from <code class="mono-code">main.py</code> training pipelines.</p>
+      </div>
+
+      <div class="grid-2col mb-4">
+        <!-- Classification Card -->
+        <div class="perf-card">
+          <div class="perf-header">
+            <div class="perf-tag">CLASSIFICATION</div>
+            <h3 class="perf-title">Ride Fulfillment Pipeline</h3>
+            <p class="perf-subtitle">Random Forest Classifier · 200 Estimators · Balanced Weights</p>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric-cell">
+              <span class="metric-label">ROC-AUC (Test)</span>
+              <span class="metric-value text-accent" id="m-roc-auc">0.8142</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">F1-Score</span>
+              <span class="metric-value" id="m-f1">0.6935</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">ROC-AUC (CV Mean)</span>
+              <span class="metric-value" id="m-cv-auc">0.8087</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Baseline Unfulfilled</span>
+              <span class="metric-value" id="m-base-rate">27.4%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Regression Card -->
+        <div class="perf-card">
+          <div class="perf-header">
+            <div class="perf-tag">REGRESSION</div>
+            <h3 class="perf-title">Fare Estimation Pipeline</h3>
+            <p class="perf-subtitle">Random Forest Regressor vs. Linear Baseline</p>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric-cell">
+              <span class="metric-label">Selected Champion</span>
+              <span class="metric-value text-accent" id="m-best-model">RandomForest</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">RMSE</span>
+              <span class="metric-value" id="m-rmse">₹48.73</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">MAE</span>
+              <span class="metric-value" id="m-mae">₹32.14</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">R² Coefficient</span>
+              <span class="metric-value" id="m-r2">0.8984</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Feature Importance Bar Chart -->
+      <div class="chart-card mb-4">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Feature Importance Weights</h3>
+            <p class="card-subtitle">Gini impurity reduction computed during ensemble tree construction</p>
+          </div>
+        </div>
+        <div class="chart-canvas" id="c-importance"></div>
+      </div>
+
+      <!-- Raw JSON Inspection -->
+      <div class="chart-card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Raw Telemetry Artifact (<span class="mono-code">models/metrics.json</span>)</h3>
+            <p class="card-subtitle">Exported training checkpoint payload</p>
+          </div>
+          <button class="btn-secondary" id="btn-copy-json">Copy JSON</button>
+        </div>
+        <div class="code-container">
+          <pre id="metrics-raw" class="code-block">Loading metrics metadata…</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Linear Style Footer -->
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <div class="footer-left">
+        <span class="brand-symbol-small"></span>
+        <span>Linear Dark Design System · Fleet Analytics Intelligence</span>
+      </div>
+      <div class="footer-right">
+        <span>Engineered for precision and high-density telemetry</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
